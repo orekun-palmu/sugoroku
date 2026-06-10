@@ -176,7 +176,69 @@ input[type=file]{display:none}
 .p3{background:#cd7f32;color:#111;width:70px;height:52px}
 .podium-name{font-size:12px;margin-top:4px;color:var(--muted)}
 
-/* sp dice animation */
+/* ===== 3D DICE ===== */
+.dice-3d-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;
+  justify-content:center;z-index:350;opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.dice-3d-overlay.open{opacity:1;pointer-events:all}
+.dice-scene{width:120px;height:120px;perspective:400px;margin:0 auto 16px}
+.dice-cube{
+  width:100%;height:100%;position:relative;transform-style:preserve-3d;
+  animation:none;
+}
+.dice-cube.rolling{animation:rollDice .6s ease-in-out}
+@keyframes rollDice{
+  0%{transform:rotateX(0) rotateY(0)}
+  25%{transform:rotateX(180deg) rotateY(90deg)}
+  50%{transform:rotateX(360deg) rotateY(180deg)}
+  75%{transform:rotateX(180deg) rotateY(270deg)}
+  100%{transform:rotateX(360deg) rotateY(360deg)}
+}
+.dice-face{
+  position:absolute;width:120px;height:120px;border-radius:16px;
+  display:grid;padding:12px;gap:6px;
+  background:#f0f0f0;border:2px solid #ccc;
+  box-shadow:inset 0 0 8px rgba(0,0,0,.15);
+}
+.dice-face.f1{transform:translateZ(60px)}
+.dice-face.f2{transform:rotateY(180deg) translateZ(60px)}
+.dice-face.f3{transform:rotateY(90deg) translateZ(60px)}
+.dice-face.f4{transform:rotateY(-90deg) translateZ(60px)}
+.dice-face.f5{transform:rotateX(90deg) translateZ(60px)}
+.dice-face.f6{transform:rotateX(-90deg) translateZ(60px)}
+.dot{
+  width:16px;height:16px;border-radius:50%;background:#111;
+  box-shadow:0 2px 4px rgba(0,0,0,.3);justify-self:center;align-self:center;
+}
+.dot.red{background:#e11d48}
+/* 1 */
+.face-1{grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}
+/* 2 */
+.face-2{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.face-2 .dot:nth-child(1){grid-column:2;grid-row:1}
+.face-2 .dot:nth-child(2){grid-column:1;grid-row:2}
+/* 3 */
+.face-3{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+.face-3 .dot:nth-child(1){grid-column:3;grid-row:1}
+.face-3 .dot:nth-child(2){grid-column:2;grid-row:2}
+.face-3 .dot:nth-child(3){grid-column:1;grid-row:3}
+/* 4 */
+.face-4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+/* 5 */
+.face-5{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+.face-5 .dot:nth-child(1){grid-column:1;grid-row:1}
+.face-5 .dot:nth-child(2){grid-column:3;grid-row:1}
+.face-5 .dot:nth-child(3){grid-column:2;grid-row:2}
+.face-5 .dot:nth-child(4){grid-column:1;grid-row:3}
+.face-5 .dot:nth-child(5){grid-column:3;grid-row:3}
+/* 6 */
+.face-6{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr}
+
+.dice-result-num{font-size:48px;font-weight:700;color:#fff;text-align:center;margin-bottom:8px}
+.dice-result-label{font-size:14px;color:#888;text-align:center;margin-bottom:16px}
+
+/* ===== sp dice animation ===== */
 .sp-roulette-overlay{
   position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;
   justify-content:center;z-index:250;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px;
@@ -311,6 +373,31 @@ input[type=file]{display:none}
   </div>
 </div>
 
+<!-- ========== 3D DICE OVERLAY ========== -->
+<div class="dice-3d-overlay" id="dice3d-overlay">
+  <div style="text-align:center">
+    <div style="font-size:14px;color:#888;margin-bottom:12px" id="dice3d-label"></div>
+    <div class="dice-scene">
+      <div class="dice-cube" id="dice-cube">
+        <!-- face 1 (front) -->
+        <div class="dice-face f1 face-1"><div class="dot red"></div></div>
+        <!-- face 2 (back) -->
+        <div class="dice-face f2 face-2"><div class="dot"></div><div class="dot"></div></div>
+        <!-- face 3 (right) -->
+        <div class="dice-face f3 face-3"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <!-- face 4 (left) -->
+        <div class="dice-face f4 face-4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <!-- face 5 (top) -->
+        <div class="dice-face f5 face-5"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        <!-- face 6 (bottom) -->
+        <div class="dice-face f6 face-6"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      </div>
+    </div>
+    <div class="dice-result-num" id="dice3d-num" style="display:none"></div>
+    <div class="dice-result-label" id="dice3d-sublabel"></div>
+  </div>
+</div>
+
 <!-- ========== RESULT OVERLAY ========== -->
 <div class="result-overlay" id="result-overlay">
   <div class="result-box">
@@ -361,6 +448,8 @@ let G = {
   offsetX: 0,
   offsetY: 0,
 };
+let rainbowPhase = 0;
+let rainbowTimer = null;
 
 const COLORS = ['#5ba4e8','#4ade80','#fbbf24','#f87171','#a78bfa','#fb923c'];
 const PLAYER_EMOJIS = ['🐱','🐶','🐸','🐼','🦊','🐨'];
@@ -512,7 +601,14 @@ function initCanvas(){
   canvas.addEventListener('touchend', onDragEnd);
   canvas.addEventListener('wheel', onWheel, {passive:false});
   G.scale = 1; G.offsetX = 0; G.offsetY = 0;
-  preloadImages().then(drawBoard);
+  // 虹色アニメーションループ
+  if(rainbowTimer) cancelAnimationFrame(rainbowTimer);
+  function rainbowLoop(){
+    rainbowPhase = (rainbowPhase + 0.8) % 360;
+    drawBoard();
+    rainbowTimer = requestAnimationFrame(rainbowLoop);
+  }
+  preloadImages().then(rainbowLoop);
 }
 
 function resizeCanvas(){
@@ -570,8 +666,10 @@ function drawBoard(){
     ctx.fillStyle = bg;
     roundRect(ctx, x, y, cellW-2, cellH-2, 4);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-    ctx.lineWidth = 0.5;
+    // 虹色グロー枠
+    const hue = (rainbowPhase + i * (360 / Math.max(G.totalMass, 1))) % 360;
+    ctx.strokeStyle = `hsla(${hue}, 80%, 70%, 0.55)`;
+    ctx.lineWidth = 0.8;
     roundRect(ctx, x, y, cellW-2, cellH-2, 4);
     ctx.stroke();
 
@@ -667,6 +765,33 @@ function getActiveTurnIdx(){
   return idx;
 }
 
+function showDice3D(playerName, onDone){
+  const overlay = document.getElementById('dice3d-overlay');
+  const cube = document.getElementById('dice-cube');
+  const numEl = document.getElementById('dice3d-num');
+  const labelEl = document.getElementById('dice3d-label');
+  const subEl = document.getElementById('dice3d-sublabel');
+  labelEl.textContent = `${playerName} がダイスを振る…`;
+  numEl.style.display = 'none';
+  subEl.textContent = '';
+  overlay.classList.add('open');
+  // rolling animation
+  cube.classList.remove('rolling');
+  void cube.offsetWidth; // reflow
+  cube.classList.add('rolling');
+  setTimeout(() => {
+    const result = Math.floor(Math.random()*6)+1;
+    cube.classList.remove('rolling');
+    numEl.textContent = result;
+    numEl.style.display = 'block';
+    subEl.textContent = `${result}マス進む！`;
+    setTimeout(() => {
+      overlay.classList.remove('open');
+      onDone(result);
+    }, 900);
+  }, 650);
+}
+
 function rollNormal(){
   if(checkAllFinished()) return;
   const p = getCurrentPlayer();
@@ -677,8 +802,13 @@ function rollNormal(){
     showResult(p, '😴', 0, '1回休み', '次のターンをお待ちください');
     return;
   }
-  const dice = Math.floor(Math.random()*6)+1;
-  applyMove(p, dice, false);
+  document.getElementById('btn-normal').disabled = true;
+  document.getElementById('btn-sp').disabled = true;
+  showDice3D(p.name, (dice) => {
+    document.getElementById('btn-normal').disabled = false;
+    document.getElementById('btn-sp').disabled = false;
+    applyMove(p, dice, false);
+  });
 }
 
 function rollSP(){
