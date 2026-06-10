@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>配信すごろく</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0f;--bg2:#16161a;--bg3:#1e1e24;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+  --text:#f0f0f0;--muted:#888;
+  --blue:#5ba4e8;--blue-bg:#1a2840;--blue-border:rgba(91,164,232,0.3);
+  --green:#4ade80;--red:#f87171;--yellow:#fbbf24;--purple:#a78bfa;
+  --radius:12px;--radius-sm:8px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;min-height:100vh;line-height:1.6}
+h2{font-size:18px;font-weight:600;margin-bottom:12px}
+h3{font-size:15px;font-weight:600;margin-bottom:8px}
+
+/* ===== SCREENS ===== */
+.screen{display:none;padding:16px;max-width:900px;margin:0 auto}
+.screen.active{display:block}
+
+/* ===== SETUP ===== */
+.setup-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+input[type=text],input[type=number],select,textarea{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);
+  color:var(--text);font-family:inherit;font-size:14px;padding:8px 12px;width:100%;outline:none;
+  transition:border-color .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+textarea{resize:vertical;min-height:60px}
+select{cursor:pointer}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;border-radius:var(--radius-sm);cursor:pointer;font-family:inherit;
+  font-size:14px;font-weight:600;padding:10px 20px;transition:all .15s;
+}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:#3b82f6}
+.btn-secondary{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+.btn-secondary:hover{border-color:var(--blue);color:var(--blue)}
+.btn-danger{background:#7f1d1d;color:#fca5a5;border:1px solid #b91c1c}
+.btn-danger:hover{background:#991b1b}
+.btn-green{background:#14532d;color:#86efac;border:1px solid #16a34a}
+.btn-green:hover{background:#166534}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+.player-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.player-avatar-preview{width:44px;height:44px;border-radius:50%;border:2px solid var(--border2);object-fit:cover;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden;flex-shrink:0}
+.player-avatar-preview img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.upload-btn{background:var(--bg3);border:1px dashed var(--border2);border-radius:var(--radius-sm);color:var(--muted);cursor:pointer;font-size:12px;padding:6px 10px;transition:all .15s}
+.upload-btn:hover{border-color:var(--blue);color:var(--blue)}
+input[type=file]{display:none}
+
+.mass-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.mass-row input{flex:1}
+.mass-row .btn{padding:6px 12px;font-size:12px;flex-shrink:0}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+
+/* ===== BOARD ===== */
+#game-screen{padding:12px}
+.game-layout{display:flex;gap:12px;flex-direction:column}
+@media(min-width:700px){.game-layout{flex-direction:row}}
+
+.board-wrap{flex:1;min-width:0}
+.board-title{font-size:20px;font-weight:700;text-align:center;margin-bottom:8px;color:var(--blue)}
+
+#board-canvas{
+  width:100%;border-radius:var(--radius);border:1px solid var(--border2);
+  background:var(--bg2);display:block;touch-action:none;cursor:grab;
+}
+#board-canvas:active{cursor:grabbing}
+
+.zoom-bar{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.zoom-bar .btn{padding:6px 14px;font-size:13px}
+
+/* sidebar */
+.sidebar{width:100%;max-width:100%}
+@media(min-width:700px){.sidebar{width:260px;flex-shrink:0}}
+
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.panel-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
+
+/* players list */
+.player-card{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--radius-sm);margin-bottom:6px;border:1px solid var(--border);transition:border-color .15s}
+.player-card.active-turn{border-color:var(--yellow);background:rgba(251,191,36,.06)}
+.player-card.finished{opacity:.5}
+.player-icon{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--border2)}
+.player-info{flex:1;min-width:0}
+.player-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-pos{font-size:12px;color:var(--muted)}
+.player-rank{font-size:12px;font-weight:700;color:var(--yellow)}
+
+/* dice area */
+.dice-area{text-align:center}
+.turn-label{font-size:13px;color:var(--muted);margin-bottom:8px}
+.turn-name{font-size:16px;font-weight:700;color:var(--yellow)}
+.dice-display{
+  width:64px;height:64px;border-radius:12px;margin:10px auto;
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:700;border:2px solid var(--border2);
+  background:var(--bg3);transition:all .2s;
+}
+.dice-display.rolling{animation:shake .3s ease-in-out}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.dice-btns{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.btn-normal-dice{
+  background:#e8e8e8;color:#111;border:none;border-radius:var(--radius-sm);
+  padding:10px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;
+  transition:all .15s;width:100%;
+}
+.btn-normal-dice:hover{background:#fff}
+.btn-sp-dice{
+  border:none;border-radius:var(--radius-sm);padding:10px;font-size:14px;font-weight:700;
+  cursor:pointer;font-family:inherit;transition:all .15s;width:100%;
+  background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;
+}
+.btn-sp-dice:hover{filter:brightness(1.1)}
+.btn-sp-dice:disabled{opacity:.4;cursor:not-allowed}
+
+/* result popup */
+.result-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;
+  justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px;
+}
+.result-overlay.open{opacity:1;pointer-events:all}
+.result-box{
+  background:var(--bg2);border:1px solid var(--blue-border);border-radius:16px;
+  padding:24px;max-width:380px;width:100%;text-align:center;
+  transform:translateY(10px);transition:transform .22s;
+}
+.result-overlay.open .result-box{transform:translateY(0)}
+.result-dice-big{font-size:56px;margin:8px 0}
+.result-mass-text{font-size:18px;font-weight:700;color:var(--blue);margin:8px 0}
+.result-sub{font-size:14px;color:var(--muted);margin-bottom:16px}
+
+/* roulette overlay */
+.roulette-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;
+  justify-content:center;z-index:300;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px;
+}
+.roulette-overlay.open{opacity:1;pointer-events:all}
+.roulette-box{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:16px;
+  padding:24px;max-width:380px;width:100%;text-align:center;
+}
+.roulette-spinner{
+  width:160px;height:160px;border-radius:50%;border:4px solid var(--purple);
+  margin:16px auto;display:flex;align-items:center;justify-content:center;
+  font-size:32px;font-weight:700;background:var(--bg3);
+  transition:transform .1s ease-out;overflow:hidden;
+}
+
+/* ranking */
+.rank-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.rank-row:last-child{border-bottom:none}
+.rank-num{font-size:16px;font-weight:700;width:28px;text-align:center}
+.rank-1{color:gold}.rank-2{color:silver}.rank-3{color:#cd7f32}
+
+/* log */
+.log-list{max-height:140px;overflow-y:auto;font-size:12px;color:var(--muted)}
+.log-item{padding:3px 0;border-bottom:1px solid var(--border)}
+
+/* goal screen */
+#goal-screen .podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:24px 0}
+.podium-col{text-align:center}
+.podium-block{border-radius:8px 8px 0 0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+.p1{background:#fbbf24;color:#111;width:80px;height:100px}
+.p2{background:#9ca3af;color:#111;width:70px;height:72px}
+.p3{background:#cd7f32;color:#111;width:70px;height:52px}
+.podium-name{font-size:12px;margin-top:4px;color:var(--muted)}
+
+/* sp dice animation */
+.sp-roulette-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;
+  justify-content:center;z-index:250;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px;
+}
+.sp-roulette-overlay.open{opacity:1;pointer-events:all}
+.sp-box{
+  border-radius:16px;padding:28px;max-width:360px;width:100%;text-align:center;
+  border:2px solid transparent;
+}
+.sp-box.super{background:linear-gradient(135deg,#1a0a2e,#0d1a30);border-color:#a78bfa}
+.sp-box.chaos{background:linear-gradient(135deg,#1a0a2e,#2e0a1a);border-color:#7c3aed}
+.sp-title{font-size:22px;font-weight:700;margin-bottom:12px}
+.sp-result-num{font-size:64px;font-weight:700;margin:12px 0}
+.super .sp-title,.super .sp-result-num{background:linear-gradient(135deg,#f0abfc,#818cf8,#67e8f9,#86efac,#fde68a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.chaos .sp-title,.chaos .sp-result-num{background:linear-gradient(135deg,#c4b5fd,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+
+.header-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ========== SETUP SCREEN ========== -->
+<div id="setup-screen" class="screen active">
+  <div style="max-width:700px;margin:0 auto;padding:16px 0">
+    <div style="text-align:center;padding:24px 0 16px">
+      <div style="font-size:32px;margin-bottom:4px">🎲</div>
+      <h1 style="font-size:24px;font-weight:700">配信すごろく</h1>
+      <p style="color:var(--muted);font-size:14px;margin-top:4px">設定してゲームを始めよう</p>
+    </div>
+
+    <!-- マス数 -->
+    <div class="setup-section">
+      <h2>📐 マス数</h2>
+      <label>何マスのすごろくにしますか？（100〜1000）</label>
+      <input type="number" id="total-mass" min="100" max="1000" value="100" step="10">
+    </div>
+
+    <!-- 参加者 -->
+    <div class="setup-section">
+      <h2>👥 参加者（1〜6名）</h2>
+      <div id="players-list"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-secondary" onclick="addPlayer()">＋ 参加者を追加</button>
+        <button class="btn btn-danger" onclick="removePlayer()">－ 削除</button>
+      </div>
+    </div>
+
+    <!-- 自由マス -->
+    <div class="setup-section">
+      <h2>✏️ 自由マスの内容（最大20個）</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px">罰ゲームや特殊ルールなど自由に入力してください。王道マス（〇マス進む・戻る・1回休み・振り出しに戻る）は自動で追加されます。</p>
+      <div id="free-mass-list"></div>
+      <button class="btn btn-secondary" onclick="addFreeMass()" style="margin-top:8px">＋ マスを追加</button>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px" onclick="startGame()">🎲 ゲームスタート！</button>
+  </div>
+</div>
+
+<!-- ========== GAME SCREEN ========== -->
+<div id="game-screen" class="screen">
+  <div class="header-bar">
+    <div style="font-size:18px;font-weight:700">🎲 配信すごろく</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-secondary" onclick="openRoulette()" style="font-size:13px;padding:8px 14px">🎡 ルーレット</button>
+      <button class="btn btn-danger" onclick="resetGame()" style="font-size:13px;padding:8px 14px">🔄 リセット</button>
+    </div>
+  </div>
+
+  <div class="game-layout">
+    <!-- board -->
+    <div class="board-wrap">
+      <canvas id="board-canvas"></canvas>
+      <div class="zoom-bar">
+        <button class="btn btn-secondary" onclick="zoom(-0.2)">−</button>
+        <button class="btn btn-secondary" onclick="zoom(0.2)">＋</button>
+        <button class="btn btn-secondary" onclick="resetView()">リセット表示</button>
+      </div>
+    </div>
+
+    <!-- sidebar -->
+    <div class="sidebar">
+      <!-- turn / dice -->
+      <div class="panel">
+        <div class="panel-title">ターン</div>
+        <div class="dice-area">
+          <div class="turn-label">現在のターン</div>
+          <div class="turn-name" id="turn-name">—</div>
+          <div class="dice-display" id="dice-display">🎲</div>
+          <div class="dice-btns">
+            <button class="btn-normal-dice" id="btn-normal" onclick="rollNormal()">🎲 通常ダイスを振る</button>
+            <button class="btn-sp-dice" id="btn-sp" onclick="rollSP()">✨ SPダイスを振る</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- players -->
+      <div class="panel">
+        <div class="panel-title">参加者</div>
+        <div id="players-status"></div>
+      </div>
+
+      <!-- ranking -->
+      <div class="panel">
+        <div class="panel-title">順位</div>
+        <div id="ranking-list"></div>
+      </div>
+
+      <!-- log -->
+      <div class="panel">
+        <div class="panel-title">ログ</div>
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== GOAL SCREEN ========== -->
+<div id="goal-screen" class="screen">
+  <div style="max-width:500px;margin:0 auto;text-align:center;padding:32px 16px">
+    <div style="font-size:48px;margin-bottom:8px">🏆</div>
+    <h1 style="font-size:28px;font-weight:700;margin-bottom:4px">ゲーム終了！</h1>
+    <p style="color:var(--muted);margin-bottom:24px">全員ゴールしました！</p>
+    <div class="podium" id="podium"></div>
+    <div id="full-ranking" style="margin:16px 0;text-align:left;background:var(--bg2);border-radius:var(--radius);padding:16px;border:1px solid var(--border)"></div>
+    <button class="btn btn-primary" style="margin-top:16px;width:100%;padding:14px" onclick="resetGame()">🔄 もう一度遊ぶ</button>
+  </div>
+</div>
+
+<!-- ========== RESULT OVERLAY ========== -->
+<div class="result-overlay" id="result-overlay">
+  <div class="result-box">
+    <div style="font-size:13px;color:var(--muted)" id="result-player-name"></div>
+    <div class="result-dice-big" id="result-dice-emoji"></div>
+    <div style="font-size:20px;font-weight:700;color:var(--yellow)" id="result-dice-num"></div>
+    <div class="result-mass-text" id="result-mass-text"></div>
+    <div class="result-sub" id="result-sub"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="closeResult()">次のターンへ</button>
+  </div>
+</div>
+
+<!-- ========== SP OVERLAY ========== -->
+<div class="sp-roulette-overlay" id="sp-overlay">
+  <div class="sp-box" id="sp-box">
+    <div class="sp-title" id="sp-title">SPダイス発動！</div>
+    <div class="sp-result-num" id="sp-result-num">?</div>
+    <div style="font-size:14px;color:#c4b5fd;margin-bottom:16px" id="sp-desc"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="closeSPOverlay()">確認</button>
+  </div>
+</div>
+
+<!-- ========== ROULETTE OVERLAY ========== -->
+<div class="roulette-overlay" id="roulette-overlay">
+  <div class="roulette-box">
+    <h2 style="margin-bottom:12px">🎡 ルーレット</h2>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">参加者の中からランダムに1人を選びます</p>
+    <div class="roulette-spinner" id="roulette-spinner">?</div>
+    <div style="font-size:20px;font-weight:700;margin:8px 0;color:var(--yellow)" id="roulette-result"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn btn-primary" style="flex:1" onclick="spinRoulette()">回す！</button>
+      <button class="btn btn-secondary" style="flex:1" onclick="closeRoulette()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let G = {
+  totalMass: 100,
+  players: [],       // {name, img, pos, finished, rank}
+  masses: [],        // array of mass objects {type, text}
+  currentTurn: 0,
+  finishedCount: 0,
+  logs: [],
+  gameStarted: false,
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+};
+
+const COLORS = ['#5ba4e8','#4ade80','#fbbf24','#f87171','#a78bfa','#fb923c'];
+const PLAYER_EMOJIS = ['🐱','🐶','🐸','🐼','🦊','🐨'];
+
+// ===== SETUP =====
+function initSetup(){
+  addPlayer(); addPlayer();
+  addFreeMass('罰ゲーム：一発芸をする');
+  addFreeMass('罰ゲーム：好きなセリフを叫ぶ');
+  addFreeMass('ラッキー！ランダムで追加ダイスを振れる');
+}
+
+function addPlayer(){
+  const list = document.getElementById('players-list');
+  const count = list.children.length;
+  if(count >= 6) return;
+  const idx = count;
+  const div = document.createElement('div');
+  div.className = 'player-row';
+  div.dataset.idx = idx;
+  div.innerHTML = `
+    <div class="player-avatar-preview" id="prev-${idx}"><span>${PLAYER_EMOJIS[idx]}</span></div>
+    <input type="text" placeholder="プレイヤー${idx+1}の名前" value="プレイヤー${idx+1}" style="flex:1;min-width:0" id="pname-${idx}">
+    <label class="upload-btn">📷 画像<input type="file" accept="image/*" onchange="loadAvatar(event,${idx})"></label>
+  `;
+  list.appendChild(div);
+}
+function removePlayer(){
+  const list = document.getElementById('players-list');
+  if(list.children.length > 1) list.removeChild(list.lastChild);
+}
+function loadAvatar(e,idx){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const prev = document.getElementById(`prev-${idx}`);
+    prev.innerHTML = `<img src="${ev.target.result}" alt="">`;
+    prev.dataset.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function addFreeMass(text=''){
+  const list = document.getElementById('free-mass-list');
+  if(list.children.length >= 20) return;
+  const div = document.createElement('div');
+  div.className = 'mass-row';
+  div.innerHTML = `<input type="text" placeholder="マスの内容を入力" value="${text}"><button class="btn btn-danger" onclick="this.parentElement.remove()">削除</button>`;
+  list.appendChild(div);
+}
+
+function startGame(){
+  const totalEl = document.getElementById('total-mass');
+  G.totalMass = Math.min(1000, Math.max(100, parseInt(totalEl.value)||100));
+
+  // collect players
+  const pList = document.getElementById('players-list');
+  G.players = [];
+  Array.from(pList.children).forEach((row,i) => {
+    const nameEl = document.getElementById(`pname-${i}`);
+    const prevEl = document.getElementById(`prev-${i}`);
+    G.players.push({
+      name: nameEl?.value || `P${i+1}`,
+      img: prevEl?.dataset.src || null,
+      emoji: PLAYER_EMOJIS[i],
+      color: COLORS[i],
+      pos: 0, finished: false, rank: 0,
+    });
+  });
+  if(G.players.length === 0){ alert('参加者を1人以上追加してください'); return; }
+
+  // collect free masses
+  const freeMasses = [];
+  Array.from(document.getElementById('free-mass-list').children).forEach(row => {
+    const v = row.querySelector('input').value.trim();
+    if(v) freeMasses.push({type:'free', text:v});
+  });
+
+  // build mass array
+  buildMasses(freeMasses);
+
+  G.currentTurn = 0;
+  G.finishedCount = 0;
+  G.logs = [];
+  G.gameStarted = true;
+
+  showScreen('game-screen');
+  initCanvas();
+  updateUI();
+}
+
+function buildMasses(freeMasses){
+  G.masses = new Array(G.totalMass + 1).fill(null).map((_,i) => {
+    if(i===0) return {type:'start', text:'スタート'};
+    if(i===G.totalMass) return {type:'goal', text:'🏆 ゴール！'};
+    return {type:'normal', text:''};
+  });
+
+  const base = [
+    {type:'advance', text:'3マス進む', val:3},
+    {type:'advance', text:'5マス進む', val:5},
+    {type:'back', text:'3マス戻る', val:3},
+    {type:'back', text:'5マス戻る', val:5},
+    {type:'back', text:'2マス戻る', val:2},
+    {type:'rest', text:'1回休み', val:0},
+    {type:'rest', text:'1回休み', val:0},
+  ];
+  // 振り出しに戻るは1個だけ
+  const resetMass = {type:'reset', text:'振り出しに戻る！', val:0};
+
+  const pool = [...base, ...freeMasses];
+  // shuffle & place
+  const indices = [];
+  for(let i=1;i<G.totalMass;i++) indices.push(i);
+  shuffle(indices);
+  // place reset 1 time
+  const resetIdx = indices.splice(Math.floor(indices.length*0.3), 1)[0];
+  G.masses[resetIdx] = resetMass;
+  // place rest of pool
+  const placeable = Math.min(pool.length, indices.length);
+  for(let i=0;i<placeable;i++){
+    G.masses[indices[i]] = {...pool[i % pool.length]};
+  }
+}
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+}
+
+// ===== CANVAS =====
+let canvas, ctx, imgCache = {};
+let isDragging = false, lastX=0, lastY=0;
+
+function initCanvas(){
+  canvas = document.getElementById('board-canvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  canvas.addEventListener('mousedown', onDragStart);
+  canvas.addEventListener('mousemove', onDragMove);
+  canvas.addEventListener('mouseup', onDragEnd);
+  canvas.addEventListener('mouseleave', onDragEnd);
+  canvas.addEventListener('touchstart', onTouchStart, {passive:true});
+  canvas.addEventListener('touchmove', onTouchMove, {passive:false});
+  canvas.addEventListener('touchend', onDragEnd);
+  canvas.addEventListener('wheel', onWheel, {passive:false});
+  G.scale = 1; G.offsetX = 0; G.offsetY = 0;
+  preloadImages().then(drawBoard);
+}
+
+function resizeCanvas(){
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = Math.min(wrap.clientWidth * 0.75, 500);
+  drawBoard();
+}
+
+async function preloadImages(){
+  for(const p of G.players){
+    if(p.img && !imgCache[p.img]){
+      await new Promise(res => {
+        const img = new Image();
+        img.onload = () => { imgCache[p.img] = img; res(); };
+        img.onerror = res;
+        img.src = p.img;
+      });
+    }
+  }
+}
+
+function drawBoard(){
+  if(!canvas) return;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(G.offsetX, G.offsetY);
+  ctx.scale(G.scale, G.scale);
+
+  const cols = Math.ceil(Math.sqrt(G.totalMass / 1.6));
+  const rows = Math.ceil((G.totalMass+1) / cols);
+  const cellW = Math.max(40, (W - 20) / cols / G.scale);
+  const cellH = Math.max(30, (H - 20) / rows / G.scale);
+  const fontSize = Math.max(8, Math.min(11, cellH * 0.22));
+
+  for(let i=0;i<=G.totalMass;i++){
+    const row = Math.floor(i / cols);
+    const col = (row % 2 === 0) ? (i % cols) : (cols - 1 - (i % cols));
+    const x = col * cellW + 10;
+    const y = row * cellH + 10;
+    const mass = G.masses[i];
+
+    // cell bg
+    let bg = '#16161a';
+    if(mass){
+      if(mass.type==='goal') bg = '#1a3a1a';
+      else if(mass.type==='start') bg = '#1a2840';
+      else if(mass.type==='reset') bg = '#3a1a1a';
+      else if(mass.type==='rest') bg = '#2a2a1a';
+      else if(mass.type==='advance') bg = '#1a2e1a';
+      else if(mass.type==='back') bg = '#2a1a1a';
+      else if(mass.type==='free') bg = '#1a1a2e';
+    }
+    ctx.fillStyle = bg;
+    roundRect(ctx, x, y, cellW-2, cellH-2, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 0.5;
+    roundRect(ctx, x, y, cellW-2, cellH-2, 4);
+    ctx.stroke();
+
+    // mass number
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.font = `${fontSize*0.85}px sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText(i===0?'S':i===G.totalMass?'G':i, x+3, y+fontSize);
+
+    // mass text
+    if(mass && mass.text && cellW > 45){
+      ctx.fillStyle = mass.type==='goal'?'#4ade80':mass.type==='reset'?'#f87171':mass.type==='rest'?'#fbbf24':mass.type==='advance'?'#86efac':mass.type==='back'?'#fca5a5':'#c4b5fd';
+      ctx.font = `${fontSize}px sans-serif`;
+      ctx.textAlign = 'center';
+      const label = mass.text.length > 8 ? mass.text.slice(0,7)+'…' : mass.text;
+      ctx.fillText(label, x + cellW/2 - 1, y + cellH/2 + fontSize*0.4);
+    }
+
+    // players on this mass
+    const here = G.players.filter(p => p.pos === i);
+    here.forEach((p, pi) => {
+      const px = x + cellW * 0.55 + pi * (cellW*0.15);
+      const py = y + cellH * 0.25;
+      const r = Math.max(6, cellH * 0.18);
+      if(p.img && imgCache[p.img]){
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI*2);
+        ctx.clip();
+        ctx.drawImage(imgCache[p.img], px-r, py-r, r*2, r*2);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI*2);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI*2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = `${r}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.emoji, px, py);
+        ctx.textBaseline = 'alphabetic';
+      }
+    });
+  }
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// drag
+function onDragStart(e){ isDragging=true; lastX=e.clientX; lastY=e.clientY; }
+function onDragMove(e){
+  if(!isDragging) return;
+  G.offsetX += e.clientX - lastX;
+  G.offsetY += e.clientY - lastY;
+  lastX=e.clientX; lastY=e.clientY;
+  drawBoard();
+}
+function onDragEnd(){ isDragging=false; }
+function onTouchStart(e){ if(e.touches.length===1){ isDragging=true; lastX=e.touches[0].clientX; lastY=e.touches[0].clientY; }}
+function onTouchMove(e){ if(!isDragging||e.touches.length!==1) return; e.preventDefault(); G.offsetX+=e.touches[0].clientX-lastX; G.offsetY+=e.touches[0].clientY-lastY; lastX=e.touches[0].clientX; lastY=e.touches[0].clientY; drawBoard(); }
+function onWheel(e){ e.preventDefault(); const delta=e.deltaY>0?-0.1:0.1; G.scale=Math.min(3,Math.max(0.3,G.scale+delta)); drawBoard(); }
+function zoom(d){ G.scale=Math.min(3,Math.max(0.3,G.scale+d)); drawBoard(); }
+function resetView(){ G.scale=1; G.offsetX=0; G.offsetY=0; drawBoard(); }
+
+// ===== GAME LOGIC =====
+let waitRest = {}; // idx -> turns remaining
+
+function getCurrentPlayer(){
+  return G.players[G.currentTurn % G.players.length];
+}
+function getActiveTurnIdx(){
+  // find next non-finished player
+  let idx = G.currentTurn % G.players.length;
+  return idx;
+}
+
+function rollNormal(){
+  if(checkAllFinished()) return;
+  const p = getCurrentPlayer();
+  if(p.finished){ nextTurn(); return; }
+  if(waitRest[G.currentTurn % G.players.length]){
+    waitRest[G.currentTurn % G.players.length]--;
+    addLog(`${p.name} は1回休み`);
+    showResult(p, '😴', 0, '1回休み', '次のターンをお待ちください');
+    return;
+  }
+  const dice = Math.floor(Math.random()*6)+1;
+  applyMove(p, dice, false);
+}
+
+function rollSP(){
+  if(checkAllFinished()) return;
+  const p = getCurrentPlayer();
+  if(p.finished){ nextTurn(); return; }
+  // determine super or chaos (50/50)
+  const isSuper = Math.random() < 0.5;
+  if(isSuper){
+    const val = Math.floor(Math.random()*11)+5; // 5-15
+    showSPOverlay('super', val, p);
+  } else {
+    const pool = [0,0,-10,-8,1,2,4,10]; // 0=振り出し
+    const picked = pool[Math.floor(Math.random()*pool.length)];
+    showSPOverlay('chaos', picked, p);
+  }
+}
+
+function showSPOverlay(type, val, player){
+  const box = document.getElementById('sp-box');
+  const title = document.getElementById('sp-title');
+  const num = document.getElementById('sp-result-num');
+  const desc = document.getElementById('sp-desc');
+  box.className = `sp-box ${type}`;
+  if(type==='super'){
+    title.textContent = '✨ スーパーダイス！';
+    num.textContent = `+${val}`;
+    desc.textContent = `${player.name} が ${val} マス進む！`;
+  } else {
+    title.textContent = '💀 カオスダイス！';
+    num.textContent = val===0 ? '振り出し！' : val > 0 ? `+${val}` : `${val}`;
+    desc.textContent = val===0 ? `${player.name} が振り出しに戻る！` : val>0 ? `${player.name} が ${val} マス進む！` : `${player.name} が ${Math.abs(val)} マス戻る！`;
+  }
+  document.getElementById('sp-overlay').classList.add('open');
+  // store pending
+  G._pendingSP = {player, val, type};
+}
+
+function closeSPOverlay(){
+  document.getElementById('sp-overlay').classList.remove('open');
+  const {player, val} = G._pendingSP;
+  if(val === 0){
+    player.pos = 0;
+    addLog(`${player.name} → 振り出しに戻る`);
+    showResult(player, '💀', '振り出し', '振り出しに戻る！', 'カオスダイス発動！');
+  } else {
+    applyMove(player, val, true);
+  }
+  G._pendingSP = null;
+}
+
+function applyMove(player, dice, isSP){
+  const prev = player.pos;
+  let next = Math.min(player.pos + dice, G.totalMass);
+  if(dice < 0) next = Math.max(0, player.pos + dice);
+  player.pos = next;
+
+  const mass = G.masses[next];
+  let massText = mass ? mass.text : '';
+  let extra = '';
+
+  if(mass){
+    if(mass.type==='advance'){
+      player.pos = Math.min(G.totalMass, player.pos + mass.val);
+      extra = `→ ${mass.val}マス追加で進む！`;
+    } else if(mass.type==='back'){
+      player.pos = Math.max(0, player.pos - mass.val);
+      extra = `→ ${mass.val}マス戻る！`;
+    } else if(mass.type==='reset'){
+      player.pos = 0;
+      extra = '→ 振り出しに戻る！';
+    } else if(mass.type==='rest'){
+      waitRest[G.currentTurn % G.players.length] = 1;
+      extra = '→ 次のターン休み';
+    }
+  }
+
+  if(player.pos >= G.totalMass){
+    player.pos = G.totalMass;
+    player.finished = true;
+    G.finishedCount++;
+    player.rank = G.finishedCount;
+    massText = '🏆 ゴール！';
+    extra = `${G.finishedCount}位でゴール！`;
+  }
+
+  const diceEmoji = getDiceEmoji(dice);
+  addLog(`${player.name}：${prev}→${player.pos}（${isSP?'SP':'通常'}ダイス${dice}）${extra}`);
+  drawBoard();
+  updateUI();
+  showResult(player, diceEmoji, dice, massText || `${next}番のマス`, extra);
+
+  if(checkAllFinished()) setTimeout(showGoalScreen, 1200);
+}
+
+function getDiceEmoji(n){
+  const faces = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+  return faces[Math.min(6,Math.max(1,n))] || '🎲';
+}
+
+function showResult(player, emoji, dice, massText, sub){
+  document.getElementById('result-player-name').textContent = player.name;
+  document.getElementById('result-dice-emoji').textContent = emoji;
+  document.getElementById('result-dice-num').textContent = typeof dice === 'number' ? `${dice > 0 ? '+' : ''}${dice}` : dice;
+  document.getElementById('result-mass-text').textContent = massText;
+  document.getElementById('result-sub').textContent = sub || '';
+  document.getElementById('result-overlay').classList.add('open');
+}
+
+function closeResult(){
+  document.getElementById('result-overlay').classList.remove('open');
+  nextTurn();
+}
+
+function nextTurn(){
+  G.currentTurn++;
+  // skip finished players
+  let tries = 0;
+  while(G.players[G.currentTurn % G.players.length].finished && tries < G.players.length){
+    G.currentTurn++; tries++;
+  }
+  updateUI();
+  if(checkAllFinished()) showGoalScreen();
+}
+
+function checkAllFinished(){
+  return G.players.every(p => p.finished);
+}
+
+function updateUI(){
+  const p = G.players[G.currentTurn % G.players.length];
+  document.getElementById('turn-name').textContent = p.finished ? '全員ゴール！' : p.name;
+
+  // players status
+  const statusEl = document.getElementById('players-status');
+  statusEl.innerHTML = G.players.map((pl,i) => {
+    const isActive = !pl.finished && (i === G.currentTurn % G.players.length);
+    return `<div class="player-card ${isActive?'active-turn':''} ${pl.finished?'finished':''}">
+      ${pl.img ? `<img class="player-icon" src="${pl.img}" alt="">` : `<div class="player-icon" style="background:${pl.color};display:flex;align-items:center;justify-content:center;font-size:18px">${pl.emoji}</div>`}
+      <div class="player-info">
+        <div class="player-name">${pl.name}</div>
+        <div class="player-pos">${pl.finished?'ゴール！':pl.pos+'マス目'}</div>
+      </div>
+      ${pl.finished ? `<div class="player-rank">${pl.rank}位</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // ranking
+  const rankEl = document.getElementById('ranking-list');
+  const finished = G.players.filter(p=>p.finished).sort((a,b)=>a.rank-b.rank);
+  const playing = G.players.filter(p=>!p.finished).sort((a,b)=>b.pos-a.pos);
+  const all = [...finished, ...playing];
+  rankEl.innerHTML = all.map((pl,i) => {
+    const medals = ['🥇','🥈','🥉'];
+    return `<div class="rank-row">
+      <div class="rank-num rank-${i+1}">${medals[i]||i+1}</div>
+      <div style="flex:1;font-size:13px">${pl.name}</div>
+      <div style="font-size:12px;color:var(--muted)">${pl.finished?'ゴール':pl.pos+'マス'}</div>
+    </div>`;
+  }).join('');
+
+  // log
+  const logEl = document.getElementById('log-list');
+  logEl.innerHTML = [...G.logs].reverse().slice(0,20).map(l=>`<div class="log-item">${l}</div>`).join('');
+}
+
+function addLog(text){
+  G.logs.push(text);
+}
+
+// ===== ROULETTE =====
+function openRoulette(){
+  document.getElementById('roulette-result').textContent = '';
+  const spinner = document.getElementById('roulette-spinner');
+  spinner.style.transform = 'rotate(0deg)';
+  const active = G.players.filter(p=>!p.finished);
+  if(active.length > 0) setSpinnerPlayer(spinner, active[0]);
+  document.getElementById('roulette-overlay').classList.add('open');
+}
+function closeRoulette(){
+  document.getElementById('roulette-overlay').classList.remove('open');
+}
+function setSpinnerPlayer(spinner, player){
+  if(player.img){
+    spinner.innerHTML = `<img src="${player.img}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+  } else {
+    spinner.innerHTML = `<span style="font-size:32px">${player.emoji}</span>`;
+  }
+}
+
+function spinRoulette(){
+  const active = G.players.filter(p=>!p.finished);
+  if(active.length===0) return;
+  const spinner = document.getElementById('roulette-spinner');
+  const result = document.getElementById('roulette-result');
+  result.textContent = '';
+  const chosen = active[Math.floor(Math.random()*active.length)];
+  const spins = 720 + Math.random()*360;
+  let start = null;
+  const duration = 1200;
+  function animate(ts){
+    if(!start) start=ts;
+    const progress = Math.min((ts-start)/duration, 1);
+    const ease = 1 - Math.pow(1-progress,3);
+    spinner.style.transform = `rotate(${spins*ease}deg)`;
+    const current = active[Math.floor(ease*10) % active.length];
+    setSpinnerPlayer(spinner, current);
+    if(progress < 1) requestAnimationFrame(animate);
+    else {
+      spinner.style.transform = 'rotate(0deg)';
+      setSpinnerPlayer(spinner, chosen);
+      result.textContent = chosen.name;
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+// ===== GOAL SCREEN =====
+function showGoalScreen(){
+  const sorted = [...G.players].sort((a,b)=> (a.rank||999)-(b.rank||999));
+  const podium = document.getElementById('podium');
+  const topThree = sorted.slice(0,3);
+  const order = topThree.length >= 3 ? [topThree[1], topThree[0], topThree[2]] : topThree.length===2?[topThree[1],topThree[0]]:topThree;
+  podium.innerHTML = order.map((p,i) => {
+    const actual = topThree.indexOf(p);
+    const heights = ['p2','p1','p3'];
+    return `<div class="podium-col">
+      ${p.img?`<img src="${p.img}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;margin:0 auto;display:block">`:
+      `<div style="width:44px;height:44px;border-radius:50%;background:${p.color};display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto">${p.emoji}</div>`}
+      <div class="podium-name">${p.name}</div>
+      <div class="podium-block ${heights[i]}">${actual+1}</div>
+    </div>`;
+  }).join('');
+
+  const fullRank = document.getElementById('full-ranking');
+  fullRank.innerHTML = '<h3 style="margin-bottom:8px">最終順位</h3>' + sorted.map((p,i)=>`
+    <div class="rank-row"><div class="rank-num">${i+1}</div>
+    <div style="flex:1;font-size:14px">${p.name}</div>
+    <div style="font-size:13px;color:var(--muted)">${p.finished?'ゴール':p.pos+'マス'}</div></div>
+  `).join('');
+
+  showScreen('goal-screen');
+}
+
+function resetGame(){
+  G = {totalMass:100,players:[],masses:[],currentTurn:0,finishedCount:0,logs:[],gameStarted:false,scale:1,offsetX:0,offsetY:0};
+  imgCache = {};
+  waitRest = {};
+  showScreen('setup-screen');
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ===== INIT =====
+initSetup();
+</script>
+</body>
+</html>
